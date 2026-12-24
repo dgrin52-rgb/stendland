@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Каталог стендов — Стендлэнд</title>
+  <meta name="description" content="Каталог информационных стендов для школ, детских садов и учреждений: школьные стенды, стенды по безопасности, доступная среда, навигация и уличные конструкции.">
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="catalog">
+
+<div id="site-header"></div>
+
+<main>
+  <section class="page-head">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Хлебные крошки">
+        <a href="index.html">Главная</a>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        <span>Каталог</span>
+      </nav>
+      <h1 id="catalog-title">Каталог стендов</h1>
+      <p class="page-head__sub">Информационные стенды, навигация и оформление для школ, детских садов и учреждений. Все изделия изготавливаем под ваши размеры, цвета и логотип — макет бесплатно.</p>
+    </div>
+  </section>
+
+  <section class="catalog">
+    <div class="container">
+      <div class="catalog__toolbar">
+        <div class="chips" id="catalog-chips"></div>
+        <div class="catalog__sort">
+          <label for="catalog-sort">Сортировка:</label>
+          <select class="input" id="catalog-sort">
+            <option value="popular">По популярности</option>
+            <option value="price-asc">Сначала дешевле</option>
+            <option value="price-desc">Сначала дороже</option>
+            <option value="new">Сначала новинки</option>
+            <option value="name">По названию</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom:18px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div class="catalog__found" id="catalog-found"></div>
+        <div style="max-width:320px;width:100%">
+          <input class="input" id="catalog-search" type="search" placeholder="Поиск: название или артикул…" aria-label="Поиск по каталогу">
+        </div>
+      </div>
+      <div class="p-grid" id="catalog-grid"></div>
+    </div>
+  </section>
+</main>
+
+<div id="site-footer"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
