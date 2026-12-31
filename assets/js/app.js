@@ -23,6 +23,23 @@
   };
   const hashStr = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 
+  const normText = (s) => String(s == null ? '' : s).toLowerCase().replace(/ё/g, 'е').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  const tokenize = (s) => normText(s).split(' ').filter(Boolean);
+  const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function highlight(text, tokens) {
+    const src = String(text == null ? '' : text);
+    if (!Array.isArray(tokens) || !tokens.length) return esc(src);
+    const parts = tokens.map(t => escRe(t).replace(/е/g, '[её]'));
+    const re = new RegExp(parts.join('|'), 'gi');
+    let out = '', last = 0, m;
+    while ((m = re.exec(src))) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      out += esc(src.slice(last, m.index)) + '<mark class="hl">' + esc(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(src.slice(last));
+  }
+
   function read(key) {
     try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
   }
@@ -561,7 +578,7 @@
   function priceBlock(p) {
     return `<div class="p-card__price"><b>${fmtPrice(p.price)}</b>${p.oldPrice && p.oldPrice > p.price ? `<span class="p-card__old">${fmtPrice(p.oldPrice)}</span>` : ''}</div>`;
   }
-  function productCard(p) {
+  function productCard(p, tokens) {
     const url = `product.html?id=${encodeURIComponent(p.id)}`;
     return `<article class="p-card" data-id="${esc(p.id)}">
       <div class="p-card__media">
@@ -570,8 +587,8 @@
         <a class="p-card__img" href="${url}" aria-label="${esc(p.name)}">${productVisual(p)}</a>
       </div>
       <div class="p-card__body">
-        <div class="p-card__sku">Арт. ${esc(p.sku)}</div>
-        <h3 class="p-card__name"><a href="${url}">${esc(p.name)}</a></h3>
+        <div class="p-card__sku">Арт. ${highlight(p.sku, tokens)}</div>
+        <h3 class="p-card__name"><a href="${url}">${highlight(p.name, tokens)}</a></h3>
         <div class="p-card__meta">${p.sizes ? 'Размеры: ' + esc(p.sizes) + ' · ' : ''}${esc(p.unit || 'шт')}</div>
         <div class="p-card__foot">
           ${priceBlock(p)}
@@ -726,7 +743,7 @@
         else if (tab === 'new') list = list.filter(p => p.badge === 'new');
         else if (tab === 'sale') list = list.filter(p => p.badge === 'sale');
         else list = list.filter(p => p.badge === 'hit').concat(list.filter(p => p.badge !== 'hit')).slice(0, 8);
-        grid.innerHTML = list.slice(0, 8).map(productCard).join('') || `<div class="empty" style="grid-column:1/-1"><h3>Товары скоро появятся</h3><p>Загляните в каталог позже или запросите подборку у менеджера.</p><a class="btn btn--green" href="catalog.html">Перейти в каталог</a></div>`;
+        grid.innerHTML = list.slice(0, 8).map(p => productCard(p)).join('') || `<div class="empty" style="grid-column:1/-1"><h3>Товары скоро появятся</h3><p>Загляните в каталог позже или запросите подборку у менеджера.</p><a class="btn btn--green" href="catalog.html">Перейти в каталог</a></div>`;
       };
       if (tabs) {
         tabs.addEventListener('click', (e) => {
@@ -866,9 +883,12 @@
     function render() {
       let list = products.slice();
       if (state.cat !== 'all') list = list.filter(p => p.category === state.cat);
-      if (state.q) {
-        const q = state.q.toLowerCase().trim();
-        list = list.filter(p => [p.name, p.sku, p.short, p.desc, store.categoryName(p.category)].join(' ').toLowerCase().includes(q));
+      const tokens = tokenize(state.q);
+      if (tokens.length) {
+        list = list.filter(p => {
+          const hay = normText([p.name, p.sku, p.short, p.desc, p.sizes, store.categoryName(p.category)].join(' '));
+          return tokens.every(t => hay.includes(t));
+        });
       }
       if (state.sort === 'price-asc') list.sort((a, b) => a.price - b.price);
       else if (state.sort === 'price-desc') list.sort((a, b) => b.price - a.price);
@@ -876,7 +896,8 @@
       else if (state.sort === 'new') list.sort((a, b) => (b.badge === 'new') - (a.badge === 'new'));
       else list.sort((a, b) => (b.badge === 'hit') - (a.badge === 'hit'));
 
-      if (foundEl) foundEl.innerHTML = `Найдено товаров: <b>${list.length}</b>`;
+      const qLabel = state.q.trim() ? ` по запросу «${esc(state.q.trim())}»` : '';
+      if (foundEl) foundEl.innerHTML = `Найдено товаров${qLabel}: <b>${list.length}</b>`;
       if (!list.length) {
         gridEl.innerHTML = `<div class="empty" style="grid-column:1/-1">
           <div class="empty__icon">${icon('search')}</div>
@@ -893,7 +914,7 @@
           syncUrl(); render();
         });
       } else {
-        gridEl.innerHTML = list.map(productCard).join('');
+        gridEl.innerHTML = list.map(p => productCard(p, tokens)).join('');
       }
     }
 
@@ -1020,7 +1041,7 @@
       const related = products.filter(x => x.category === p.category && x.id !== p.id).slice(0, 4);
       const fallback = products.filter(x => x.id !== p.id && !related.includes(x)).slice(0, 4 - related.length);
       const list = related.concat(fallback);
-      relatedEl.innerHTML = list.length ? `<div class="sec-head" style="margin-bottom:24px"><div><span class="eyebrow"><i></i>Смотрите также</span><h2 style="font-size:30px">Похожие стенды</h2></div><a class="sec-head__link" href="catalog.html?cat=${p.category}">Весь раздел ${icon('arrow-right')}</a></div><div class="p-grid">${list.map(productCard).join('')}</div>` : '';
+      relatedEl.innerHTML = list.length ? `<div class="sec-head" style="margin-bottom:24px"><div><span class="eyebrow"><i></i>Смотрите также</span><h2 style="font-size:30px">Похожие стенды</h2></div><a class="sec-head__link" href="catalog.html?cat=${p.category}">Весь раздел ${icon('arrow-right')}</a></div><div class="p-grid">${list.map(p => productCard(p)).join('')}</div>` : '';
     }
   }
 
@@ -1213,7 +1234,7 @@
   window.SL = {
     store, icon, stars, esc, fmtPrice, toast, openModal, closeModal,
     productArt, productVisual, productCard, badgeHTML, logoMark,
-    categories: D.categories, defaults: D, keys: KEYS, read, write,
+    categories: D.categories, defaults: D, keys: KEYS, read, write, normText, tokenize, highlight,
     refreshChrome: () => { renderHeader(); renderFooter(); updateCartBadge(); }
   };
 })();

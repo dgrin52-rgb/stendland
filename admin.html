@@ -66,7 +66,22 @@
               <h2>Товары</h2>
               <p class="admin-card__sub">Добавляйте, редактируйте и удаляйте позиции каталога. Изменения сразу появляются на сайте.</p>
               <div class="admin-toolbar">
-                <input class="input" id="admin-search" type="search" placeholder="Поиск по названию или артикулу…" aria-label="Поиск по товарам">
+                <input class="input" id="admin-search" type="search" placeholder="Поиск: название, артикул, описание…" aria-label="Поиск по товарам">
+                <select class="input admin-filter" id="admin-filter-cat" aria-label="Фильтр по категории"></select>
+                <select class="input admin-filter" id="admin-filter-status" aria-label="Фильтр по статусу">
+                  <option value="all">Все статусы</option>
+                  <option value="hit">Хит продаж</option>
+                  <option value="new">Новинка</option>
+                  <option value="sale">Акция</option>
+                  <option value="none">Без метки</option>
+                </select>
+                <select class="input admin-filter" id="admin-sort" aria-label="Сортировка">
+                  <option value="default">По порядку каталога</option>
+                  <option value="name">По названию</option>
+                  <option value="price-asc">Сначала дешевле</option>
+                  <option value="price-desc">Сначала дороже</option>
+                  <option value="sku">По артикулу</option>
+                </select>
                 <span class="admin-toolbar__spacer"></span>
                 <button class="btn btn--outline btn--sm" type="button" id="admin-export">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -76,6 +91,10 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                   Добавить товар
                 </button>
+              </div>
+              <div class="admin-found" id="admin-found" hidden>
+                <span id="admin-found-text"></span>
+                <button class="admin-found__reset" type="button" id="admin-search-reset">Сбросить поиск и фильтры</button>
               </div>
               <div class="table-wrap">
                 <table class="table">

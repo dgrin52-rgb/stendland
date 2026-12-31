@@ -79,26 +79,98 @@
      Таблица товаров
      ========================================================= */
   let searchQuery = '';
+  let filterCat = 'all';
+  let filterStatus = 'all';
+  let sortBy = 'default';
+
+  const tokenize = (s) => norm(s).split(' ').filter(Boolean);
+  const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  function searchHaystack(p) {
+    return norm([
+      p.name, p.sku, p.short, p.desc, p.sizes, p.unit,
+      store.categoryName(p.category), BADGE_RU[p.badge] || ''
+    ].join(' '));
+  }
+
+  function highlight(text, tokens) {
+    const src = String(text == null ? '' : text);
+    if (!tokens || !tokens.length) return esc(src);
+    const re = new RegExp(tokens.map(t => escRe(t).replace(/е/g, '[её]')).join('|'), 'gi');
+    let out = '', last = 0, m;
+    while ((m = re.exec(src))) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      out += esc(src.slice(last, m.index)) + '<mark class="hl">' + esc(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(src.slice(last));
+  }
+
+  function matchSnippet(p, tokens) {
+    if (!tokens.length) return '';
+    const short = String(p.short || '');
+    if (tokens.some(t => norm(short).includes(t))) return short;
+    const desc = String(p.desc || '').replace(/\s+/g, ' ').trim();
+    const nd = norm(desc);
+    let idx = -1;
+    tokens.forEach(t => { const i = nd.indexOf(t); if (i !== -1 && (idx === -1 || i < idx)) idx = i; });
+    if (idx === -1) return '';
+    const from = Math.max(0, idx - 35);
+    const to = Math.min(desc.length, idx + 95);
+    return (from > 0 ? '…' : '') + desc.slice(from, to) + (to < desc.length ? '…' : '');
+  }
+
+  function filteredProducts() {
+    const tokens = tokenize(searchQuery);
+    let list = store.products().slice();
+    if (tokens.length) list = list.filter(p => { const hay = searchHaystack(p); return tokens.every(t => hay.includes(t)); });
+    if (filterCat !== 'all') list = list.filter(p => p.category === filterCat);
+    if (filterStatus !== 'all') {
+      list = filterStatus === 'none'
+        ? list.filter(p => !p.badge || !BADGE_RU[p.badge])
+        : list.filter(p => p.badge === filterStatus);
+    }
+    if (sortBy === 'name') list.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ru'));
+    else if (sortBy === 'price-asc') list.sort((a, b) => a.price - b.price);
+    else if (sortBy === 'price-desc') list.sort((a, b) => b.price - a.price);
+    else if (sortBy === 'sku') list.sort((a, b) => String(a.sku).localeCompare(String(b.sku), 'ru', { numeric: true }));
+    return { list, tokens };
+  }
 
   function renderProducts() {
-    const list = store.products();
+    const all = store.products();
     const countEl = document.getElementById('admin-products-count');
-    if (countEl) countEl.textContent = list.length;
+    if (countEl) countEl.textContent = all.length;
 
-    const q = norm(searchQuery);
-    const filtered = q ? list.filter(p => norm([p.name, p.sku, store.categoryName(p.category)].join(' ')).includes(q)) : list;
+    const { list: filtered, tokens } = filteredProducts();
     const tbody = document.getElementById('admin-products-body');
     if (!tbody) return;
 
+    const filtering = tokens.length > 0 || filterCat !== 'all' || filterStatus !== 'all';
+    const found = document.getElementById('admin-found');
+    if (found) {
+      found.hidden = !filtering;
+      const text = document.getElementById('admin-found-text');
+      if (text) {
+        const catLabel = filterCat !== 'all' ? ` в категории «${esc(store.categoryName(filterCat))}»` : '';
+        const qLabel = tokens.length ? ` по запросу «${esc(searchQuery.trim())}»` : '';
+        text.innerHTML = filtered.length
+          ? `Найдено: <b>${filtered.length}</b> из ${all.length}${catLabel}${qLabel}`
+          : `Ничего не найдено: <b>0</b> из ${all.length}${catLabel}${qLabel}`;
+      }
+    }
+
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:34px 14px;color:var(--muted)">${q ? 'Ничего не найдено по запросу' : 'Товаров пока нет — добавьте первый или загрузите из Excel'}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:34px 14px;color:var(--muted)">${filtering ? 'Ничего не найдено — измените запрос или сбросьте фильтры' : 'Товаров пока нет — добавьте первый или загрузите из Excel'}</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = filtered.map(p => `<tr>
-      <td><b>${esc(p.sku)}</b></td>
-      <td><div class="table__name">${esc(p.name)}</div></td>
-      <td>${esc(store.categoryName(p.category))}</td>
+    tbody.innerHTML = filtered.map(p => {
+      const snippet = matchSnippet(p, tokens);
+      return `<tr>
+      <td><b>${highlight(p.sku, tokens)}</b></td>
+      <td><div class="table__name">${highlight(p.name, tokens)}</div>${snippet ? `<div class="table__hint">${highlight(snippet, tokens)}</div>` : ''}</td>
+      <td>${highlight(store.categoryName(p.category), tokens)}</td>
       <td style="white-space:nowrap"><b>${fmtPrice(p.price)}</b>${p.oldPrice && p.oldPrice > p.price ? `<div style="font-size:11.5px;color:#9A92B2;text-decoration:line-through">${fmtPrice(p.oldPrice)}</div>` : ''}</td>
       <td>${p.badge && BADGE_RU[p.badge] ? `<span class="tag-pill tag-pill--${p.badge}">${BADGE_RU[p.badge]}</span>` : '<span class="tag-pill tag-pill--none">—</span>'}</td>
       <td>
@@ -107,7 +179,8 @@
           <button class="icon-btn icon-btn--danger" type="button" data-del="${esc(p.id)}" aria-label="Удалить ${esc(p.name)}" title="Удалить">${icon('trash')}</button>
         </div>
       </td>
-    </tr>`).join('');
+    </tr>`;
+    }).join('');
   }
 
   function openProductEditor(product) {
@@ -251,6 +324,35 @@
     }
     const search = document.getElementById('admin-search');
     if (search) search.addEventListener('input', () => { searchQuery = search.value; renderProducts(); });
+
+    const catSel = document.getElementById('admin-filter-cat');
+    if (catSel) {
+      catSel.innerHTML = '<option value="all">Все категории</option>' + categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      catSel.value = filterCat;
+      catSel.addEventListener('change', () => { filterCat = catSel.value; renderProducts(); });
+    }
+    const statusSel = document.getElementById('admin-filter-status');
+    if (statusSel) {
+      statusSel.value = filterStatus;
+      statusSel.addEventListener('change', () => { filterStatus = statusSel.value; renderProducts(); });
+    }
+    const sortSel = document.getElementById('admin-sort');
+    if (sortSel) {
+      sortSel.value = sortBy;
+      sortSel.addEventListener('change', () => { sortBy = sortSel.value; renderProducts(); });
+    }
+    const resetBtn = document.getElementById('admin-search-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        searchQuery = ''; filterCat = 'all'; filterStatus = 'all'; sortBy = 'default';
+        if (search) search.value = '';
+        if (catSel) catSel.value = 'all';
+        if (statusSel) statusSel.value = 'all';
+        if (sortSel) sortSel.value = 'default';
+        renderProducts();
+        if (search) search.focus();
+      });
+    }
     const addBtn = document.getElementById('admin-add-product');
     if (addBtn) addBtn.addEventListener('click', () => openProductEditor(null));
     const expBtn = document.getElementById('admin-export');
